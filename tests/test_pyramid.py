@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 import pytest
 
-from src.rendering.pyramid import (collapse, gaussian_kernel_5, gaussian_pyramid,
+from src.rendering.pyramid import (collapse, fill_outside, gaussian_kernel_5, gaussian_pyramid,
                                    laplacian_pyramid, max_levels, pyr_down, pyr_up)
 
 
@@ -84,3 +84,26 @@ def test_gaussian_pyramid_works_on_weight_maps():
     assert all(p.min() >= -1e-6 and p.max() <= 1 + 1e-6 for p in g)
     assert g[3].shape == (5, 5)
     assert g[3][2, 0] > 0.9 and g[3][2, -1] < 0.1      # metade esquerda continua ~1, direita ~0
+
+
+# ---------------------------------------------------------------- Fase 3: fill_outside
+
+def test_fill_outside_keeps_inside_and_extrapolates(img):
+    h, w = img.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    m = (xx - 30) ** 2 + (yy - 25) ** 2 < 18 ** 2
+    f = fill_outside(img, m)
+    assert f.shape == img.shape and f.dtype == np.float32
+    np.testing.assert_array_equal(f[m], img[m])                 # dentro: intacto
+    assert np.all(np.isfinite(f))
+    lo, hi = img[m].min(axis=0), img[m].max(axis=0)
+    assert np.all(f >= lo - 1e-6) and np.all(f <= hi + 1e-6)   # média ponderada: sem overshoot
+
+
+def test_fill_outside_constant_and_empty():
+    m = np.zeros((20, 30), bool)
+    m[5:9, 3:7] = True
+    c = np.where(m[..., None], 0.3, 0.0).astype(np.float32) * np.ones(3, np.float32)
+    np.testing.assert_allclose(fill_outside(c, m), 0.3, atol=1e-6)
+    z = fill_outside(np.ones((20, 30), np.float32), np.zeros((20, 30), bool))
+    assert np.all(z == 0)                                       # nada conhecido: zeros

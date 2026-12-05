@@ -108,3 +108,36 @@ def collapse(lap: list[np.ndarray]) -> np.ndarray:
     for band in reversed(lap[:-1]):
         out = band + pyr_up(out, band.shape[:2])
     return out
+
+
+def fill_outside(img: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """Preenche a região fora de mask com uma extrapolação suave da região dentro (push-pull).
+
+    Pirâmides Gaussianas do sinal pré-multiplicado e da máscara:
+        P_k = G_k(img · m),   D_k = G_k(m)  (D_k ∈ [0, 1] = fração conhecida)
+    No nível mais grosso: est = P/D (ou a média global onde D = 0). Descendo:
+        est_k = P_k + (1 − D_k) · up(est_{k+1})
+    É a composição "over": onde tudo é conhecido (D = 1) fica o valor original, e onde nada
+    é conhecido (D = 0) entra o nível de baixo. Como é uma média convexa, não há overshoot.
+    Dentro da máscara, o resultado é exatamente img. Sem nenhum pixel conhecido, devolve zeros.
+    """
+    m = np.asarray(mask, dtype=bool)
+    src = np.ascontiguousarray(img, dtype=np.float32)
+    if not m.any():
+        return np.zeros_like(src)
+    mf = m.astype(np.float32)
+    levels = max_levels(m.shape, 1)
+    expand = (lambda a: a[..., None]) if src.ndim == 3 else (lambda a: a)
+    P = gaussian_pyramid(src * expand(mf), levels)
+    D = gaussian_pyramid(mf, levels)
+
+    known = D[-1] > 0
+    mean = src[m].mean(axis=0)
+    est = np.where(expand(known), P[-1] / expand(np.where(known, D[-1], 1.0)), mean)
+    for k in range(levels - 2, -1, -1):
+        d = np.clip(D[k], 0.0, 1.0)
+        est = P[k] + expand(1.0 - d) * pyr_up(est.astype(np.float32), D[k].shape)
+    # Nível 0: D = m exatamente, então dentro da máscara est = img (copiamos para garantir).
+    est = est.astype(np.float32)
+    est[m] = src[m]
+    return est

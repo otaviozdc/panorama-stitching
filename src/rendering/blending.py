@@ -4,8 +4,7 @@ Todas as funções recebem listas de arrays do tamanho do canvas inteiro (use
 warp.paste_to_canvas): imagens (Hc, Wc, 3) e máscaras/pesos (Hc, Wc).
 Os pesos devem ser 0 fora da máscara da imagem correspondente.
 
-Fase 2: feather_weights, blend_none, blend_linear.
-Fase 3 (a fazer): max_weight_maps, blend_multiband.
+Funções: feather_weights, blend_none, blend_linear, max_weight_maps, blend_multiband.
 """
 from __future__ import annotations
 
@@ -14,6 +13,8 @@ from typing import Sequence
 import numpy as np
 
 from src.common.types import Image
+from src.rendering.pyramid import (collapse, fill_outside, gaussian_pyramid, laplacian_pyramid,
+                                   max_levels)
 
 _EPS = 1e-8
 
@@ -73,3 +74,65 @@ def blend_linear(warped: Sequence[Image], weights: Sequence[np.ndarray]) -> Imag
     out = num / (den[..., None] if num.ndim == 3 else den)
     out[~covered] = 0.0
     return out
+
+
+def max_weight_maps(weights: Sequence[np.ndarray]) -> list[np.ndarray]:
+    """W_max^i(u) = 1 se w_i(u) é o maior peso em u (e > 0), senão 0 (eq. 31 do paper).
+
+    Os mapas particionam a união: cada pixel coberto pertence a exatamente uma imagem.
+    Em empates, vence o menor índice (argmax). Retorna float32 (Hc, Wc) por imagem.
+    """
+    stack = np.stack([np.asarray(w, dtype=np.float32) for w in weights])
+    best = np.argmax(stack, axis=0)
+    covered = stack.max(axis=0) > 0
+    return [((best == i) & covered).astype(np.float32) for i in range(len(weights))]
+
+
+def blend_multiband(warped: Sequence[Image], weights: Sequence[np.ndarray],
+                    n_bands: int = 5) -> Image:
+    """Blending multi-banda (Burt & Adelson; Brown & Lowe, seção 6).
+
+    Para cada imagem i: pirâmide Laplaciana L_k^i da imagem e pirâmide Gaussiana G_k^i de
+    W_max^i. Banda k do resultado:
+        L_k = Σ_i L_k^i · G_k^i / Σ_i G_k^i
+    e o panorama é collapse(L) restrito à união das máscaras. Frequências altas trocam de
+    imagem numa faixa estreita (sem fantasmas) e frequências baixas numa faixa larga (sem
+    degrau de brilho): a Gaussiana de W_max faz o papel do σ crescente do paper.
+
+    Fora da própria máscara, a imagem i é preenchida com o composto linear das outras e,
+    fora da união, com uma extrapolação suave (fill_outside). Sem isso, o preto fora da
+    máscara vaza para as bandas baixas e escurece as emendas e a borda. Onde Σ G_k = 0
+    (longe de tudo), a banda é a média das L_k^i, que ali são todas iguais.
+    n_bands é limitado pelo número de níveis que o canvas comporta. Saída float32 em [0, 1].
+    """
+    _check(warped, weights)
+    if n_bands < 1:
+        raise ValueError("n_bands deve ser ≥ 1")
+    ws = [np.asarray(w, dtype=np.float32) for w in weights]
+    masks = [w > 0 for w in ws]
+    union = np.logical_or.reduce(masks)
+    levels = min(n_bands, max_levels(union.shape, 1))
+
+    base = fill_outside(blend_linear(warped, ws), union)
+    num: list[np.ndarray] = []
+    den: list[np.ndarray] = []
+    lap_sum: list[np.ndarray] = []
+    for im, m, wmax in zip(warped, masks, max_weight_maps(ws)):
+        filled = np.where(m[..., None] if im.ndim == 3 else m, im, base)
+        lap = laplacian_pyramid(filled, levels)
+        gw = gaussian_pyramid(wmax, levels)
+        for k in range(levels):
+            g = gw[k][..., None] if lap[k].ndim == 3 else gw[k]
+            if len(num) <= k:
+                num.append(lap[k] * g); den.append(gw[k].copy()); lap_sum.append(lap[k].copy())
+            else:
+                num[k] += lap[k] * g; den[k] += gw[k]; lap_sum[k] += lap[k]
+
+    n = len(warped)
+    bands = []
+    for k in range(levels):
+        d = den[k][..., None] if num[k].ndim == 3 else den[k]
+        bands.append(np.where(d > _EPS, num[k] / np.maximum(d, _EPS), lap_sum[k] / n))
+    out = collapse(bands)
+    out[~union] = 0.0
+    return np.clip(out, 0.0, 1.0).astype(np.float32)
