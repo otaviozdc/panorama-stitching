@@ -16,7 +16,7 @@ import numpy as np
 from src.common.geometry import from_homogeneous, to_homogeneous
 from src.common.types import Homography, Points
 
-# Abaixo disso o w de um canto projetado é tratado como "no infinito / atrás da câmera".
+# abaixo disso o w de um canto projetado é tratado como "no infinito / atrás da câmera"
 _W_EPS = 1e-8
 
 

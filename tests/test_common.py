@@ -25,11 +25,11 @@ def test_apply_h_translation_and_inverse():
 
 def test_io_roundtrip_and_rgb_order(tmp_path):
     img = np.zeros((4, 5, 3), np.float32)
-    img[..., 0] = 1.0                       # vermelho puro em RGB
+    img[..., 0] = 1.0
     img[1, 2] = [0.2, 0.4, 0.6]
     path = tmp_path / "x.png"
     save_image(path, img)
-    raw = cv2.imread(str(path))             # BGR uint8
+    raw = cv2.imread(str(path))
     assert raw[0, 0].tolist() == [0, 0, 255]
     back = load_image(path)
     assert back.dtype == np.float32 and back.shape == (4, 5, 3)

@@ -21,7 +21,7 @@ def test_kernel_sums_to_one():
 
 @pytest.mark.parametrize("shape", [(64, 64, 3), (61, 87, 3), (33, 1, 3), (5, 7), (1, 1, 3)])
 def test_collapse_reconstructs(shape):
-    # Teste do plano: collapse(laplacian_pyramid(img)) com erro < 1e-5, inclusive ímpar.
+
     x = np.random.default_rng(1).random(shape).astype(np.float32)
     lap = laplacian_pyramid(x, max(1, min(5, max_levels(shape, 1))))
     assert np.abs(collapse(lap) - x).max() < 1e-5
@@ -43,16 +43,16 @@ def test_constant_preserved_including_border(shape):
     np.testing.assert_allclose(pyr_up(d, shape[:2]), 0.37, atol=1e-6)
     lap = laplacian_pyramid(c, 3)
     for band in lap[:-1]:
-        assert np.abs(band).max() < 1e-6          # sem detalhe numa imagem constante
+        assert np.abs(band).max() < 1e-6
 
 
 def test_pyr_up_linear_ramp_border():
-    # rampa linear: a borda não pode ganhar nem perder brilho grosseiramente
+
     x = np.tile(np.linspace(0, 1, 41, dtype=np.float32), (30, 1))
     up = pyr_up(pyr_down(x), x.shape)
     # a reflexão dobra a rampa na borda do pyr_down; o efeito alcança ~3 px no nível 0
-    assert np.abs(up - x)[:, 4:-4].max() < 1e-5   # interior: rampa reproduzida
-    assert np.abs(up - x).max() < 0.03            # borda: erro pequeno, sem halo
+    assert np.abs(up - x)[:, 4:-4].max() < 1e-5
+    assert np.abs(up - x).max() < 0.03
 
 
 def test_matches_opencv_in_interior(img):
@@ -72,7 +72,7 @@ def test_pyr_up_rejects_wrong_shape(img):
 
 
 def test_max_levels():
-    assert max_levels((64, 100), 4) == 5          # 64, 32, 16, 8, 4
+    assert max_levels((64, 100), 4) == 5
     assert max_levels((3, 3), 4) == 1
 
 
@@ -83,10 +83,10 @@ def test_gaussian_pyramid_works_on_weight_maps():
     assert all(p.ndim == 2 for p in g)
     assert all(p.min() >= -1e-6 and p.max() <= 1 + 1e-6 for p in g)
     assert g[3].shape == (5, 5)
-    assert g[3][2, 0] > 0.9 and g[3][2, -1] < 0.1      # metade esquerda continua ~1, direita ~0
+    assert g[3][2, 0] > 0.9 and g[3][2, -1] < 0.1
 
 
-# ---------------------------------------------------------------- Fase 3: fill_outside
+
 
 def test_fill_outside_keeps_inside_and_extrapolates(img):
     h, w = img.shape[:2]
@@ -94,10 +94,10 @@ def test_fill_outside_keeps_inside_and_extrapolates(img):
     m = (xx - 30) ** 2 + (yy - 25) ** 2 < 18 ** 2
     f = fill_outside(img, m)
     assert f.shape == img.shape and f.dtype == np.float32
-    np.testing.assert_array_equal(f[m], img[m])                 # dentro: intacto
+    np.testing.assert_array_equal(f[m], img[m])
     assert np.all(np.isfinite(f))
     lo, hi = img[m].min(axis=0), img[m].max(axis=0)
-    assert np.all(f >= lo - 1e-6) and np.all(f <= hi + 1e-6)   # média ponderada: sem overshoot
+    assert np.all(f >= lo - 1e-6) and np.all(f <= hi + 1e-6)
 
 
 def test_fill_outside_constant_and_empty():
@@ -106,4 +106,4 @@ def test_fill_outside_constant_and_empty():
     c = np.where(m[..., None], 0.3, 0.0).astype(np.float32) * np.ones(3, np.float32)
     np.testing.assert_allclose(fill_outside(c, m), 0.3, atol=1e-6)
     z = fill_outside(np.ones((20, 30), np.float32), np.zeros((20, 30), bool))
-    assert np.all(z == 0)                                       # nada conhecido: zeros
+    assert np.all(z == 0)

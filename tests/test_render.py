@@ -18,7 +18,7 @@ def world():
 
 def result_from(ds, extra_noise=False):
     imgs, Hs = list(ds.pieces), list(ds.H_ref)
-    if extra_noise:                       # imagem fora do panorama: H = None
+    if extra_noise:
         imgs.append(np.zeros((50, 60, 3), np.float32)); Hs.append(None)
     return RegistrationResult(images=imgs, homographies=Hs, ref_index=ds.ref_index,
                               components=[list(range(len(ds.pieces)))])
@@ -37,7 +37,7 @@ def test_render_matches_world_without_crop(world, blend):
     out = render(res, blend=blend, gain=False, crop=False)
     T, shape, warped, masks, _ = prepare_canvas(res)
     assert out.shape == shape + (3,) and out.dtype == np.float32
-    assert len(warped) == 3                                     # a imagem com H = None saiu
+    assert len(warped) == 3
     union = np.logical_or.reduce(masks)
     assert np.abs(out - ground_truth(world, ds, T, shape))[union].mean() < 0.01
     assert np.all(out[~union] == 0)

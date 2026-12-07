@@ -10,7 +10,7 @@ from src.rendering.warp import bilinear_sample, paste_to_canvas, warp_image
 @pytest.fixture
 def img():
     rng = np.random.default_rng(0)
-    return rng.random((37, 53, 3)).astype(np.float32)   # tamanhos ímpares de propósito
+    return rng.random((37, 53, 3)).astype(np.float32)
 
 
 def T(tx, ty):
@@ -21,7 +21,7 @@ def test_bilinear_integer_points_exact(img):
     ys, xs = np.mgrid[0:37, 0:53].astype(np.float64)
     vals, mask = bilinear_sample(img, xs, ys)
     assert mask.all()
-    np.testing.assert_array_equal(vals, img)            # inclui última linha/coluna
+    np.testing.assert_array_equal(vals, img)
 
 
 def test_bilinear_midpoints_are_averages(img):
@@ -56,7 +56,7 @@ def test_warp_identity(img):
 
 
 def test_warp_integer_translation_equals_roll(img):
-    # Teste do plano: translação (5, 3) == np.roll na região válida.
+    # teste do plano: translação (5, 3) == np.roll na região válida
     canvas_shape = img.shape[:2]
     warped, mask, bbox = warp_image(img, T(5, 3), canvas_shape)
     full, full_mask = paste_to_canvas(warped, mask, bbox, canvas_shape)
@@ -70,7 +70,7 @@ def test_warp_fractional_translation(img):
     warped, mask, bbox = warp_image(img, T(2.5, 1.0), canvas_shape)
     full, fm = paste_to_canvas(warped, mask, bbox, canvas_shape)
     # canvas (v, u) vem de (u − 2.5, v − 1): média de colunas vizinhas
-    expected = 0.5 * (img[:, 0:-1] + img[:, 1:])          # x = 0.5 .. 51.5
+    expected = 0.5 * (img[:, 0:-1] + img[:, 1:])
     np.testing.assert_allclose(full[1:38, 3:55], expected, atol=1e-6)
     assert fm[1:38, 3:55].all() and not fm[:, :3].any() and not fm[:, 55:].any()
 
@@ -85,13 +85,13 @@ def test_warp_matches_opencv_oracle(img):
     ref = cv2.warpPerspective(big, Hc, (shape[1], shape[0]), flags=cv2.INTER_LINEAR,
                               borderMode=cv2.BORDER_CONSTANT, borderValue=(-1, -1, -1))
     ref_valid = np.all(ref >= 0, axis=2)
-    # interior das duas máscaras (erode 1 px para ignorar diferenças de arredondamento na borda)
+
     inner = cv2.erode(fm.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & ref_valid
     assert inner.sum() > 0.8 * fm.sum()
-    # OpenCV usa pesos bilineares em ponto fixo (1/32 px), daí a tolerância de ~1e-2
+    # openCV usa pesos bilineares em ponto fixo (1/32 px), daí a tolerância de ~1e-2
     assert np.abs(full[inner] - ref[inner]).max() < 2e-2
     assert np.abs(full[inner] - ref[inner]).mean() < 2e-3
-    # máscaras concordam a menos da borda
+
     assert (fm ^ ref_valid).sum() < 0.02 * fm.sum()
 
 
@@ -100,7 +100,7 @@ def test_warp_chunked_equals_full(img):
     Toff, shape = compute_canvas([img.shape], [H])
     (Hc,) = to_canvas([H], Toff)
     a = warp_image(img, Hc, shape)
-    b = warp_image(img, Hc, shape, max_chunk_px=7)        # força faixas de 1 linha
+    b = warp_image(img, Hc, shape, max_chunk_px=7)
     assert a[2] == b[2]
     np.testing.assert_array_equal(a[0], b[0])
     np.testing.assert_array_equal(a[1], b[1])
@@ -115,7 +115,7 @@ def test_warp_bbox_clipped_to_canvas(img):
 
 def test_warp_inverse_roundtrip(img):
     # warp com H e depois com H⁻¹ devolve a imagem (a menos da suavização bilinear: usa H afim
-    # de escala 2, cuja ida amostra exatamente pixels intercalados)
+
     H = np.array([[2.0, 0, 0], [0, 2.0, 0], [0, 0, 1]])
     up, m_up, bb = warp_image(img, H, (73, 105))
     assert bb == (0, 73, 0, 105) and m_up.all()

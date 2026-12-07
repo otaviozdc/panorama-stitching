@@ -50,10 +50,10 @@ def test_single_pixel_and_line():
 
 def test_l_shape_and_staircase():
     m = np.zeros((10, 10), bool)
-    m[:, :3] = True                  # 10×3 = 30
-    m[7:, :] = True                  # 3×10 = 30, empate de área; qualquer um serve
+    m[:, :3] = True
+    m[7:, :] = True
     assert check_rect(m, largest_valid_rectangle(m)) == 30
-    stair = np.tri(12, 18, 4, dtype=bool)[::-1]                 # escada: pior caso p/ a pilha
+    stair = np.tri(12, 18, 4, dtype=bool)[::-1]
     assert check_rect(stair, largest_valid_rectangle(stair)) == brute_force_area(stair)
 
 
@@ -67,4 +67,4 @@ def test_panorama_like_mask_large():
     rect = largest_valid_rectangle(m)
     assert time.time() - t < 5.0
     area = check_rect(m, rect)
-    assert area > 0.9 * m.sum()                                 # trapézio: ~94% da área
+    assert area > 0.9 * m.sum()

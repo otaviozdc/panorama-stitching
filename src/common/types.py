@@ -24,10 +24,10 @@ BlendMode = Literal["none", "linear", "multiband"]
 
 @dataclass
 class Features:
-    keypoints: Points            # (N, 2)
-    descriptors: np.ndarray      # (N, D) float32, normalizados
-    scales: np.ndarray           # (N,) nível da pirâmide / sigma
-    orientations: np.ndarray     # (N,) radianos
+    keypoints: Points            # shape (N, 2)
+    descriptors: np.ndarray      # shape (N, D) float32, normalizados
+    scales: np.ndarray           # shape (N,) nível da pirâmide / sigma
+    orientations: np.ndarray     # shape (N,) radianos
 
 
 @dataclass
@@ -35,9 +35,9 @@ class PairMatch:
     i: int
     j: int
     H_ij: Homography             # j -> i
-    idx_i: np.ndarray            # (M,) índices em features[i]
-    idx_j: np.ndarray            # (M,) índices em features[j]
-    inlier_mask: np.ndarray      # (M,) bool
+    idx_i: np.ndarray            # shape (M,) índices em features[i]
+    idx_j: np.ndarray            # shape (M,) índices em features[j]
+    inlier_mask: np.ndarray      # shape (M,) bool
     n_inliers: int
     n_overlap: int               # n_f do paper
     accepted: bool               # n_inliers > alpha + beta * n_overlap
@@ -46,7 +46,7 @@ class PairMatch:
 @dataclass
 class RegistrationResult:
     images: list[Image]
-    homographies: list[Homography | None]   # None = imagem fora do panorama escolhido
+    homographies: list[Homography | None]   # none = imagem fora do panorama escolhido
     ref_index: int
     components: list[list[int]]              # componentes conexas do grafo
     pair_inliers: dict[tuple[int, int], int] = field(default_factory=dict)
@@ -72,15 +72,3 @@ class RegistrationResult:
             ref_index=meta["ref_index"], components=meta["components"],
             pair_inliers={(i, j): n for i, j, n in meta["pair_inliers"]},
             image_paths=meta["image_paths"])
-
-
-# ---- Funções públicas (assinaturas congeladas) ----
-# Parte A: src/registration/__init__.py
-# def register(images: list[Image], *, detector: str = "harris", n_features: int = 2000,
-#              ratio: float = 0.8, ransac_iters: int = 500, ransac_eps: float = 3.0,
-#              alpha: float = 8.0, beta: float = 0.3, seed: int = 0) -> RegistrationResult
-#
-# Parte B: src/rendering/__init__.py
-# def render(result: RegistrationResult, *, blend: BlendMode = "multiband", gain: bool = True,
-#            n_bands: int = 5, projection: Literal["planar", "cylindrical"] = "planar",
-#            crop: bool = True, max_canvas_px: int = 40_000_000) -> Image

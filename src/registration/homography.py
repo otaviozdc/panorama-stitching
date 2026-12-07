@@ -37,8 +37,8 @@ def _normalize_h(H: np.ndarray) -> Homography:
         if norm <= 1e-15:
             raise ValueError("homografia nula")
         H = H / norm
-        # O contrato prefere H[2,2] = 1 sempre que possível. Uma homografia cujo H22=0
-        # não pode ser representada nessa normalização, então mantemos a forma unitária.
+        # o contrato prefere H[2,2] = 1 sempre que possível. Uma homografia cujo H22=0
+        # não pode ser representada nessa normalização, então mantemos a forma unitária
     return H
 
 
@@ -63,11 +63,11 @@ def dlt(src: Points, dst: Points) -> Homography:
         _, singular, Vt = np.linalg.svd(A, full_matrices=True)
     except np.linalg.LinAlgError as exc:
         raise ValueError("SVD falhou ao estimar homografia") from exc
-    # Para 4 pares, A é 8×9 e full_matrices=True é necessário para obter o vetor nulo.
+    # para 4 pares, A é 8×9 e full_matrices=True é necessário para obter o vetor nulo
     rank8_value = singular[-1] if A.shape[0] == 8 else singular[-2]
     if len(singular) < 8 or singular[0] <= 0 or rank8_value / singular[0] < 1e-12:
-        # Para mais de quatro pares, singular[-1] é o valor nulo esperado da solução;
-        # a condição relevante é o oitavo valor singular (posto mínimo 8).
+        # para mais de quatro pares, singular[-1] é o valor nulo esperado da solução;
+        # a condição relevante é o oitavo valor singular (posto mínimo 8)
         raise ValueError("correspondências degeneradas para DLT")
     Hn = Vt[-1].reshape(3, 3)
     H = np.linalg.inv(Td) @ Hn @ Ts

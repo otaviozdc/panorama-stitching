@@ -7,10 +7,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import threading
 from email import policy
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import unicodedata
 
 import cv2
 import numpy as np
@@ -19,6 +23,7 @@ from src.registration import register
 from src.rendering import render
 
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+RESULTS_DIR = Path(__file__).resolve().parent / "img" / "results"
 
 PAGE = r"""<!doctype html>
 <html lang="pt-BR">
@@ -97,7 +102,7 @@ PAGE = r"""<!doctype html>
     <h2>Panorama pronto</h2>
     <p id="details" class="intro"></p>
     <img id="preview" alt="Panorama gerado">
-    <a class="download" href="/result.png" download="panorama.png">Baixar panorama PNG</a>
+    <a id="download" class="download" href="/download" download="panorama.png">Baixar panorama PNG</a>
   </section>
 </main>
 <script>
@@ -109,6 +114,8 @@ PAGE = r"""<!doctype html>
     const files = [...input.files];
     document.querySelector('#files').textContent = files.length
       ? files.map(f => f.name).join(', ') : 'Nenhuma imagem selecionada';
+    status.textContent = files.length ? 'Seleção atualizada. Clique em Gerar panorama.' : '';
+    document.querySelector('#result').hidden = true;
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -125,6 +132,9 @@ PAGE = r"""<!doctype html>
       if (!response.ok) throw new Error(data.error || 'Não foi possível gerar o panorama.');
       document.querySelector('#preview').src = `/result.png?v=${Date.now()}`;
       document.querySelector('#details').textContent = data.message;
+      const download = document.querySelector('#download');
+      download.href = `/download?v=${Date.now()}`;
+      download.download = data.filename;
       document.querySelector('#result').hidden = false;
       status.textContent = 'Concluído.';
     } catch (error) {
@@ -142,19 +152,48 @@ def _decode_image(filename: str, data: bytes) -> np.ndarray:
     """Decodifica bytes enviados pelo navegador para RGB float32 [0,1]."""
     raw = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
     if raw is None:
-        raise ValueError(f"Não consegui abrir a imagem {filename!r}.")
+        raise ValueError("Não foi possível abrir uma das imagens enviadas.")
     if raw.ndim == 2:
         raw = cv2.cvtColor(raw, cv2.COLOR_GRAY2BGR)
     elif raw.ndim == 3 and raw.shape[2] == 4:
         raw = cv2.cvtColor(raw, cv2.COLOR_BGRA2BGR)
     elif raw.ndim != 3 or raw.shape[2] != 3:
-        raise ValueError(f"Formato de imagem não suportado: {filename!r}.")
+        raise ValueError("Uma das imagens usa um formato não suportado.")
     if np.issubdtype(raw.dtype, np.integer):
         image = raw.astype(np.float32) / np.float32(np.iinfo(raw.dtype).max)
     else:
         image = raw.astype(np.float32)
     rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
     return np.clip(rgb, 0.0, 1.0)
+
+
+def _result_filename(uploads: list[tuple[str, bytes]], blend: str,
+                     bands: int, gain: bool) -> str:
+    """Nome descritivo no padrão de img/results, incluindo a configuração aplicada."""
+    stems = [Path(filename).stem for filename, _ in uploads]
+    common = os.path.commonprefix(stems).rstrip("._- ")
+    common = re.sub(r"\d+$", "", common).rstrip("._- ")
+    source = unicodedata.normalize("NFKD", common).encode("ascii", "ignore").decode()
+    source = re.sub(r"[^a-zA-Z0-9]+", "-", source).strip("-").lower() or "imagens"
+
+    blend_label = {
+        "none": "without-blending",
+        "linear": "linear",
+        "multiband": f"multi-band-{bands}-levels",
+    }[blend]
+    exposure_label = "with-exposure-correction" if gain else "without-exposure-correction"
+    return f"panorama-{source}-{blend_label}-{exposure_label}.png"
+
+
+def _next_result_path(filename: str) -> Path:
+    """Evita sobrescrever um resultado anterior com a mesma configuração."""
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    path = RESULTS_DIR / filename
+    index = 2
+    while path.exists():
+        path = RESULTS_DIR / f"{Path(filename).stem}-{index}.png"
+        index += 1
+    return path
 
 
 class PanoramaHandler(BaseHTTPRequestHandler):
@@ -184,6 +223,20 @@ class PanoramaHandler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header("Content-Type", "image/png")
                 self.send_header("Content-Length", str(len(result)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(result)
+        elif self.path.startswith("/download"):
+            with self.server.result_lock:
+                result = self.server.latest_png
+                filename = self.server.latest_filename
+            if result is None or filename is None:
+                self._json(404, {"error": "Gere um panorama primeiro."})
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(result)))
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(result)
@@ -234,34 +287,50 @@ class PanoramaHandler(BaseHTTPRequestHandler):
                 raise ValueError("Escolha 3, 5 ou 7 níveis.")
 
             images = [_decode_image(filename, data) for filename, data in uploads]
-            registration = register(images, seed=0)
+            # sequências de benchmark têm sobreposição real, mas podem ter variações de
+            # exposição/textura que deixam o filtro padrão (beta=0.3) rígido demais
+            # beta=0.1 ainda exige consenso RANSAC e funciona melhor nesses pares
+            registration = register(images, seed=0, beta=0.1)
             registered = sum(H is not None for H in registration.homographies)
             if registered < 2:
                 raise ValueError(
-                    "Não encontrei sobreposição suficiente para unir essas fotos. "
-                    "Use imagens consecutivas da mesma paisagem, com cerca de 30–40% "
-                    "de área em comum, e mova a câmera girando no mesmo lugar."
+                    "Não foi possível encontrar sobreposição suficiente entre as imagens. "
+                    "Tente uma sequência contínua com áreas em comum."
                 )
-            panorama = render(registration, blend=blend,
-                              gain=(fields.get("gain") == "on"),
-                              n_bands=bands, crop=True)
+            try:
+                panorama = render(registration, blend=blend,
+                                  gain=(fields.get("gain") == "on"),
+                                  n_bands=bands, crop=True)
+            except ValueError as exc:
+                if "w ≤ 0" in str(exc):
+                    raise ValueError(
+                        "Não foi possível combinar essas imagens nesta projeção. "
+                        "Tente uma sequência menor ou com menos variação de perspectiva."
+                    ) from exc
+                raise
             rgb8 = np.round(np.clip(panorama, 0.0, 1.0) * 255.0).astype(np.uint8)
             bgr8 = cv2.cvtColor(rgb8, cv2.COLOR_RGB2BGR)
             ok, encoded = cv2.imencode(".png", bgr8)
             if not ok:
                 raise RuntimeError("Não foi possível codificar o panorama em PNG.")
             png = encoded.tobytes()
+            filename = _result_filename(
+                uploads, blend, bands, fields.get("gain") == "on")
             with self.server.result_lock:
+                output_path = _next_result_path(filename)
+                output_path.write_bytes(png)
                 self.server.latest_png = png
+                self.server.latest_filename = output_path.name
             message = (f"{panorama.shape[1]} × {panorama.shape[0]} px · "
                        f"{registered} de {len(images)} imagens no panorama · "
-                       f"referência: imagem {registration.ref_index + 1}")
+                       f"referência: imagem {registration.ref_index + 1} · "
+                       f"salvo em img/results/{output_path.name}")
             if registered < len(images):
                 message += "; imagens sem conexão com o panorama foram ignoradas"
-            self._json(200, {"message": message})
+            self._json(200, {"message": message, "filename": output_path.name})
         except (ValueError, OSError) as exc:
             self._json(400, {"error": str(exc)})
-        except Exception as exc:  # show a useful local error without crashing the server
+        except Exception as exc:
             self._json(500, {"error": f"Falha ao processar as imagens: {exc}"})
 
     def log_message(self, fmt: str, *args: object) -> None:
@@ -271,6 +340,7 @@ class PanoramaHandler(BaseHTTPRequestHandler):
 class PanoramaServer(ThreadingHTTPServer):
     daemon_threads = True
     latest_png: bytes | None = None
+    latest_filename: str | None = None
 
     def __init__(self, address: tuple[str, int]):
         super().__init__(address, PanoramaHandler)

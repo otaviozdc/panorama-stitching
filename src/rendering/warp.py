@@ -12,12 +12,12 @@ import numpy as np
 from src.common.types import Homography, Image
 from src.rendering.canvas import project_corners
 
-# Tolerância para aceitar coordenadas que caem "quase" na borda (erro de arredondamento
-# de H⁻¹·H faz x = −1e−13 num pixel que deveria ser x = 0).
+# tolerância para aceitar coordenadas que caem "quase" na borda (erro de arredondamento
+# de H⁻¹·H faz x = −1e−13 num pixel que deveria ser x = 0)
 _EDGE_TOL = 1e-6
 _W_EPS = 1e-8
 
-BBox = tuple[int, int, int, int]  # (y0, y1, x0, x1), intervalo semiaberto [y0, y1) × [x0, x1)
+BBox = tuple[int, int, int, int]  # shape (y0, y1, x0, x1), intervalo semiaberto [y0, y1) × [x0, x1)
 
 
 def bilinear_sample(img: Image, x: np.ndarray, y: np.ndarray) -> tuple[Image, np.ndarray]:
@@ -38,7 +38,7 @@ def bilinear_sample(img: Image, x: np.ndarray, y: np.ndarray) -> tuple[Image, np
     mask = (np.isfinite(x) & np.isfinite(y)
             & (x >= -_EDGE_TOL) & (x <= w - 1 + _EDGE_TOL)
             & (y >= -_EDGE_TOL) & (y <= h - 1 + _EDGE_TOL))
-    # Coordenadas inválidas viram 0 só para indexar sem erro; o resultado é zerado depois.
+    # coordenadas inválidas viram 0 só para indexar sem erro; o resultado é zerado depois
     xc = np.clip(np.where(mask, x, 0.0), 0.0, w - 1)
     yc = np.clip(np.where(mask, y, 0.0), 0.0, h - 1)
     x0 = np.minimum(np.floor(xc).astype(np.intp), max(w - 2, 0))
@@ -96,18 +96,18 @@ def warp_image(img: Image, H_canvas: Homography, canvas_shape: tuple[int, int],
         return warped, mask, bbox
 
     Hinv = np.linalg.inv(np.asarray(H_canvas, dtype=np.float64))
-    u = np.arange(x0, x1, dtype=np.float64)[None, :]                  # (1, bw)
+    u = np.arange(x0, x1, dtype=np.float64)[None, :]                  # temporary block shape is (1, bw)
     rows_per_chunk = max(1, max_chunk_px // bw)
     for r0 in range(0, bh, rows_per_chunk):
         r1 = min(r0 + rows_per_chunk, bh)
-        v = np.arange(y0 + r0, y0 + r1, dtype=np.float64)[:, None]   # (rows, 1)
-        # H⁻¹ · (u, v, 1) por broadcasting, sem montar a matriz (3, N) inteira.
+        v = np.arange(y0 + r0, y0 + r1, dtype=np.float64)[:, None]   # temporary block shape is (rows, 1)
+        # h⁻¹ · (u, v, 1) por broadcasting, sem montar a matriz (3, N) inteira
         xs = Hinv[0, 0] * u + Hinv[0, 1] * v + Hinv[0, 2]
         ys = Hinv[1, 0] * u + Hinv[1, 1] * v + Hinv[1, 2]
         ws = Hinv[2, 0] * u + Hinv[2, 1] * v + Hinv[2, 2]
         front = ws > _W_EPS
         ws_safe = np.where(front, ws, 1.0)
-        xs = np.where(front, xs / ws_safe, np.nan)                    # NaN => fora da máscara
+        xs = np.where(front, xs / ws_safe, np.nan)                    # naN => fora da máscara
         ys = np.where(front, ys / ws_safe, np.nan)
         vals, m = bilinear_sample(img, xs, ys)
         warped[r0:r1] = vals

@@ -64,7 +64,7 @@ def pyr_up(img: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     e = np.zeros((h, w), dtype=np.float32)
     e[::2, ::2] = 1.0
     num = _blur(z)
-    den = _blur(e)                 # > 0 em todo pixel: sempre há amostra a ≤ 1 px
+    den = _blur(e)                 # denominator > 0 at every pixel: sempre há amostra a ≤ 1 px
     if num.ndim == 3:
         den = den[..., None]
     return num / den
@@ -137,7 +137,7 @@ def fill_outside(img: np.ndarray, mask: np.ndarray) -> np.ndarray:
     for k in range(levels - 2, -1, -1):
         d = np.clip(D[k], 0.0, 1.0)
         est = P[k] + expand(1.0 - d) * pyr_up(est.astype(np.float32), D[k].shape)
-    # Nível 0: D = m exatamente, então dentro da máscara est = img (copiamos para garantir).
+    # nível 0: D = m exatamente, então dentro da máscara est = img (copiamos para garantir)
     est = est.astype(np.float32)
     est[m] = src[m]
     return est

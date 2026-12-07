@@ -30,18 +30,18 @@ def test_feather_weights(shape):
     w = feather_weights(shape)
     assert w.shape == shape and w.dtype == np.float32
     assert w.min() > 0 and w.max() <= 1
-    np.testing.assert_allclose(w, w[::-1, ::-1])            # simétrico
+    np.testing.assert_allclose(w, w[::-1, ::-1])
     h, ww = shape
     if h % 2 and ww % 2:
         assert w[h // 2, ww // 2] == pytest.approx(1.0)
-    # perfil 1D linear e decrescente do centro para a borda
+
     row = w[h // 2]
     assert np.all(np.diff(row[: (ww + 1) // 2]) >= -1e-7)
 
 
 def test_feather_border_value():
     w = feather_weights((9, 10))
-    assert w[4, 0] == pytest.approx(1 / 10)                 # 1/W na coluna de borda
+    assert w[4, 0] == pytest.approx(1 / 10)
 
 
 def test_blend_none_last_on_top():
@@ -63,7 +63,7 @@ def test_blend_linear_weighted_average_and_holes():
 
 
 def test_identical_images_no_seam():
-    # Teste do plano: duas imagens idênticas sobrepostas → resultado igual à imagem.
+
     rng = np.random.default_rng(0)
     world = rng.random((50, 120, 3)).astype(np.float32)
     left, right = world[:, :70], world[:, 45:]
@@ -89,7 +89,7 @@ def test_linear_blend_synthetic_matches_world():
         err = np.abs(out - gt)[union]
         assert err.mean() < 0.01
         assert np.all(out[~union] == 0)
-    # sem buracos: todo pixel coberto tem peso > 0
+
     assert np.all(np.add.reduce(ws)[union] > 0)
 
 
@@ -102,8 +102,8 @@ def test_linear_reduces_exposure_step():
     ims, masks, ws = warp_all([a, b], to_canvas(Hs, Toff), shape)
     row_none = blend_none(ims, masks)[30, :, 0]
     row_lin = blend_linear(ims, ws)[30, :, 0]
-    assert np.abs(np.diff(row_none)).max() > 0.15           # degrau de 0.4 → 0.6
-    assert np.abs(np.diff(row_lin)).max() < 0.02            # transição gradual
+    assert np.abs(np.diff(row_none)).max() > 0.15
+    assert np.abs(np.diff(row_lin)).max() < 0.02
 
 
 def test_shape_mismatch_raises():
@@ -111,7 +111,7 @@ def test_shape_mismatch_raises():
         blend_linear([np.zeros((3, 3, 3), np.float32)], [np.zeros((3, 4), np.float32)])
 
 
-# ---------------------------------------------------------------- Fase 3: multi-band
+
 
 def two_crops(world, x_split_a, x_start_b, shift_b=0.0):
     """Recortes [0, x_split_a) e [x_start_b, W) do mundo. shift_b desloca o registro de B
@@ -139,7 +139,7 @@ def test_max_weight_maps_partition():
 
 @pytest.mark.parametrize("n_bands", [1, 3, 5])
 def test_multiband_identical_images_no_seam(n_bands):
-    # Teste do plano: duas imagens idênticas sobrepostas → resultado igual à imagem.
+
     world = np.random.default_rng(0).random((50, 120, 3)).astype(np.float32)
     ims, masks, ws = two_crops(world, 70, 45)
     out = blend_multiband(ims, ws, n_bands=n_bands)
@@ -197,7 +197,7 @@ def test_multiband_smooths_exposure_step():
     row_mb = blend_multiband(ims, ws, n_bands=5)[30, :, 0]
     assert np.abs(np.diff(row_none)).max() > 0.15
     assert np.abs(np.diff(row_mb)).max() < 0.03
-    np.testing.assert_allclose(row_mb[:20], 0.4, atol=1e-3)     # longe da emenda: intacto
+    np.testing.assert_allclose(row_mb[:20], 0.4, atol=1e-3)
     np.testing.assert_allclose(row_mb[-20:], 0.6, atol=1e-3)
 
 
@@ -209,7 +209,7 @@ def test_multiband_keeps_detail_under_misalignment():
     world = cv2.GaussianBlur(rng.random((80, 240, 3)).astype(np.float32), (0, 0), 0.7)
     ims, masks, ws = two_crops(world, 150, 90, shift_b=2.0)
 
-    def hf_energy(img):                                         # |Laplaciano| na sobreposição
+    def hf_energy(img):                                         # laplacian magnitude na sobreposição
         g = img[10:-10, 105:135].mean(axis=2)
         return np.abs(4 * g[1:-1, 1:-1] - g[:-2, 1:-1] - g[2:, 1:-1]
                       - g[1:-1, :-2] - g[1:-1, 2:]).mean()

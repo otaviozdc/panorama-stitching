@@ -21,7 +21,7 @@ def _gray(img: np.ndarray) -> np.ndarray:
         return a
     if a.ndim != 3 or a.shape[2] < 3:
         raise ValueError("imagem deve ser (H,W), RGB ou ter pelo menos 3 canais")
-    # Contrato interno RGB (não BGR).
+    # contrato interno RGB (não BGR)
     return (0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]).astype(np.float32)
 
 
@@ -90,13 +90,13 @@ def anms(xy: Points, strength: np.ndarray, n: int,
     for pos in range(1, len(order)):
         idx = order[pos]
         stronger = order[:pos]
-        # Brown et al. robust criterion. Earlier equal-strength points break ties
-        # deterministically so a flat response plateau cannot give every point ∞ radius.
+        # brown et al. robust criterion. Earlier equal-strength points break ties
+        # deterministically so a flat response plateau cannot give every point ∞ radius
         threshold = scores[idx] / c_robust
         good = scores[stronger] > threshold
         if not good.any():
-            # Equal Harris plateaus need a stable winner; near-but-not-robustly-
-            # stronger responses retain the infinite radius specified by ANMS.
+            # equal Harris plateaus need a stable winner; near-but-not-robustly-
+            # stronger responses retain the infinite radius specified by ANMS
             good = scores[stronger] == scores[idx]
         if good.any():
             delta = points[stronger[good]] - points[idx]
@@ -189,7 +189,7 @@ def detect_and_describe(img: Image, n_features: int = 2000) -> Features:
         if len(xx) == 0:
             continue
         strength = response[yy, xx]
-        # Limita candidatos antes do ANMS para controlar seu custo quadrático.
+        # limita candidatos antes do ANMS para controlar seu custo quadrático
         if len(xx) > per_level_cap:
             keep = np.argpartition(strength, -per_level_cap)[-per_level_cap:]
             xx, yy, strength = xx[keep], yy[keep], strength[keep]
@@ -212,8 +212,8 @@ def detect_and_describe(img: Image, n_features: int = 2000) -> Features:
     out_angles: list[float] = []
     out_desc: list[np.ndarray] = []
     out_rank: list[int] = []
-    # Compute orientations and descriptors in the source pyramid level so the patch
-    # support has the same physical scale as the detected feature.
+    # compute orientations and descriptors in the source pyramid level so the patch
+    # support has the same physical scale as the detected feature
     for factor in np.unique(all_scales):
         ids = np.flatnonzero(all_scales == factor)
         level = int(round(np.log2(float(factor))))
@@ -237,8 +237,8 @@ def detect_and_describe(img: Image, n_features: int = 2000) -> Features:
     xy, desc = xy[order], desc[order]
     out_scales = np.asarray(out_scales, dtype=np.float32)[order].tolist()
     out_angles = np.asarray(out_angles, dtype=np.float32)[order].tolist()
-    # `chosen` was already ranked by ANMS radius; preserve that order after dropping
-    # descriptors whose patches crossed the image boundary.
+    # shape `chosen` was already ranked by ANMS radius; preserve that order after dropping
+    # descriptors whose patches crossed the image boundary
     if len(xy) > n_features:
         xy, desc = xy[:n_features], desc[:n_features]
         out_scales = out_scales[:n_features]

@@ -32,7 +32,7 @@ def match_all(features: list[Features], pairs: list[tuple[int, int]], **ransac_k
                                    cross_check=True)
         if len(idx_i) < 4:
             continue
-        # H_ij segue o contrato: pontos de j para i.
+        # h_ij segue o contrato: pontos de j para i
         src, dst = fj.keypoints[idx_j], fi.keypoints[idx_i]
         try:
             H_ij, inliers = ransac_homography(src, dst, rng=rng, **ransac_kw)
@@ -41,9 +41,9 @@ def match_all(features: list[Features], pairs: list[tuple[int, int]], **ransac_k
         if image_shapes is not None:
             h, w = image_shapes[i][:2]
         else:
-            # A estrutura Features do contrato não contém o shape. Para chamadas diretas
+            # a estrutura Features do contrato não contém o shape. Para chamadas diretas
             # sem image_shapes, usamos a extensão observada dos keypoints como aproximação;
-            # register() sempre passa as dimensões exatas.
+            # register() sempre passa as dimensões exatas
             xy_i = fi.keypoints
             w = max(1, int(np.ceil(xy_i[:, 0].max() + 1))) if len(xy_i) else 1
             h = max(1, int(np.ceil(xy_i[:, 1].max() + 1))) if len(xy_i) else 1
@@ -148,7 +148,7 @@ def chain_homographies(component: list[int], ref: int,
         if ri == rj:
             continue
         parent[rj] = ri
-        # Stored H_ij maps j -> i.
+        # stored H_ij maps j -> i
         tree[i].append((j, np.asarray(match.H_ij, dtype=np.float64)))
         try:
             tree[j].append((i, np.linalg.inv(match.H_ij)))

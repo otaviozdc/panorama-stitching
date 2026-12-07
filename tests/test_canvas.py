@@ -26,7 +26,7 @@ def test_negative_coordinates_offset():
     shapes = [(100, 200), (100, 200)]
     Hs = [np.eye(3), T(-100.5, -20)]
     Toff, (h, w) = compute_canvas(shapes, Hs)
-    np.testing.assert_array_equal(Toff, T(101, 20))          # offset inteiro: floor(-100.5) = -101
+    np.testing.assert_array_equal(Toff, T(101, 20))
     assert (h, w) == (99 + 20 + 1, 199 + 101 + 1)
     Hc = to_canvas(Hs, Toff)
     for s, H in zip(shapes, Hc):

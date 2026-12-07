@@ -15,8 +15,8 @@ import numpy as np
 
 from src.common.types import Image
 
-# Luminância Rec. 601. Como o ganho multiplica os 3 canais igualmente, qualquer combinação
-# linear dos canais serve para estimá-lo.
+# luminância Rec. 601. Como o ganho multiplica os 3 canais igualmente, qualquer combinação
+# linear dos canais serve para estimá-lo
 _LUMA = np.array([0.299, 0.587, 0.114], dtype=np.float32)
 
 

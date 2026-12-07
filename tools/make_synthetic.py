@@ -36,10 +36,10 @@ from src.common.types import Homography, Image, RegistrationResult  # noqa: E402
 @dataclass
 class SyntheticSet:
     pieces: list[Image]              # pedaços (com ganho aplicado, se houver)
-    H_world: list[Homography]        # G_i: pedaço i -> mundo
-    H_ref: list[Homography]          # H_i: pedaço i -> pedaço ref (contrato)
+    H_world: list[Homography]        # g_i: pedaço i -> mundo
+    H_ref: list[Homography]          # h_i: pedaço i -> pedaço ref (contrato)
     ref_index: int
-    gains: np.ndarray                # (n,) ganho aplicado em cada pedaço
+    gains: np.ndarray                # shape (n,) ganho aplicado em cada pedaço
 
 
 def make_world(height: int = 900, width: int = 2600, seed: int = 0) -> Image:
@@ -50,13 +50,13 @@ def make_world(height: int = 900, width: int = 2600, seed: int = 0) -> Image:
     """
     rng = np.random.default_rng(seed)
     img = np.zeros((height, width, 3), np.float32)
-    # Textura multiescala: ruído borrado em várias escalas.
+    # textura multiescala: ruído borrado em várias escalas
     for sigma, amp in [(40, 0.5), (12, 0.3), (3, 0.2)]:
         noise = rng.standard_normal((height, width, 3)).astype(np.float32)
         noise = cv2.GaussianBlur(noise, (0, 0), sigma)
         noise /= np.abs(noise).max() + 1e-8
         img += amp * noise
-    # Formas com bordas e cantos nítidos.
+    # formas com bordas e cantos nítidos
     for _ in range(int(height * width / 6000)):
         color = tuple(float(c) for c in rng.uniform(-1, 1, 3))
         cx, cy = int(rng.integers(0, width)), int(rng.integers(0, height))
@@ -135,7 +135,7 @@ def make_synthetic(world: Image, n: int = 4, piece_shape: tuple[int, int] | None
 
     pieces: list[Image] = []
     for i in range(n):
-        # Com WARP_INVERSE_MAP a matriz é destino -> fonte: pedaço(u,v) = mundo(G_i·(u,v)).
+        # com WARP_INVERSE_MAP a matriz é destino -> fonte: pedaço(u,v) = mundo(G_i·(u,v))
         piece = cv2.warpPerspective(world, G[i], (pw, ph),
                                     flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
                                     borderMode=cv2.BORDER_REFLECT)
@@ -182,7 +182,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
 
     if args.image:
-        # Comprime para [0.05, 0.75] para que ganhos até 1.3 não saturem.
+        # comprime para [0.05, 0.75] para que ganhos até 1.3 não saturem
         world = 0.05 + 0.70 * load_image(args.image)
     else:
         world = make_world(seed=args.seed)

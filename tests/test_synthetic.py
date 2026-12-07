@@ -26,7 +26,7 @@ def test_homographies_consistent(world):
     p = np.random.default_rng(0).uniform(0, 200, (10, 2))
     for i in range(3):
         assert ds.H_ref[i][2, 2] == pytest.approx(1.0)
-        # G_ref · H_i == G_i (como transformações projetivas)
+        # g_ref · H_i == G_i (como transformações projetivas)
         np.testing.assert_allclose(apply_h(ds.H_world[ds.ref_index] @ ds.H_ref[i], p),
                                    apply_h(ds.H_world[i], p), atol=1e-8)
 
@@ -62,7 +62,7 @@ def test_overlaps_agree_after_warp(world):
     for i in range(2):
         (a, ma), (b, mb) = canv[i], canv[i + 1]
         ov = ma & mb
-        assert ov.sum() > 0.2 * ma.sum()                  # ~35% de sobreposição
+        assert ov.sum() > 0.2 * ma.sum()
         # dupla interpolação (gerar + warpar) => erro pequeno, não zero
         assert np.abs(a[ov] - b[ov]).mean() < 0.02
 

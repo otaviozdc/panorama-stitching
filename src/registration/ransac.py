@@ -84,7 +84,7 @@ def ransac_homography(src: Points, dst: Points, n_iters: int = 500,
     if best_h is None or best_count < 4:
         raise ValueError("RANSAC não encontrou uma homografia válida")
 
-    # Reestimar com todos os inliers, depois recalcular a máscara e refinar uma vez mais.
+    # reestimar com todos os inliers, depois recalcular a máscara e refinar uma vez mais
     for _ in range(2):
         try:
             refined = dlt(source[best_mask], target[best_mask])

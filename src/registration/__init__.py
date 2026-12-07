@@ -36,7 +36,7 @@ def register(images: list[Image], *, detector: str = "harris", n_features: int =
                         image_shapes=[im.shape[:2] for im in images])
     accepted = [(i, j) for (i, j), match in matches.items() if match.accepted]
     components = connected_components(len(images), accepted)
-    # Prioriza o maior componente; desempate determinístico pelo menor índice inicial.
+    # prioriza o maior componente; desempate determinístico pelo menor índice inicial
     panorama_component = min(components, key=lambda c: (-len(c), c[0]))
     ref = choose_reference(panorama_component, matches)
     chained: dict[int, Homography]

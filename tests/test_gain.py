@@ -42,13 +42,13 @@ def test_overlap_stats_toy():
     warped, masks = toy()
     N, I = overlap_stats(warped, masks)
     assert N.shape == (2, 2) and I.shape == (2, 2)
-    np.testing.assert_array_equal(N, [[0, 12], [12, 0]])      # diagonal ignorada
+    np.testing.assert_array_equal(N, [[0, 12], [12, 0]])
     np.testing.assert_allclose([I[0, 1], I[1, 0]], [0.2, 0.6], atol=1e-6)
 
 
 def test_overlap_stats_per_channel():
     warped, masks = toy()
-    warped[0][..., 2] = 0.5                                     # azul diferente na imagem 0
+    warped[0][..., 2] = 0.5
     _, I = overlap_stats(warped, masks, per_channel=True)
     assert I.shape == (2, 2, 3)
     np.testing.assert_allclose(I[0, 1], [0.2, 0.2, 0.5], atol=1e-6)
@@ -71,7 +71,7 @@ def test_two_images_weak_prior_ratio():
 def test_isolated_image_gets_unit_gain():
     N = np.array([[0, 80, 0], [80, 0, 0], [0, 0, 0]], float)
     I = np.array([[0, 0.3, 0], [0.5, 0, 0], [0, 0, 0]])
-    g = solve_gains(N, I)                                       # não pode ser singular
+    g = solve_gains(N, I)
     assert g[2] == pytest.approx(1.0)
     assert g[0] > 1 > g[1]
 
@@ -81,7 +81,7 @@ def test_no_overlap_at_all():
 
 
 def test_recovers_synthetic_gains(synth):
-    # Teste do plano: ganhos recuperados com erro < 5% a menos de escala (g_i ∝ 1/g_true_i).
+
     warped, masks = synth
     for per_channel in (False, True):
         N, I = overlap_stats(warped, masks, per_channel=per_channel)
@@ -108,4 +108,4 @@ def test_apply_gains_shapes_and_clip():
     np.testing.assert_allclose(out[0][0, 0], [0.6, 0.6, 0.3])
     np.testing.assert_allclose(out[1][0, 0], [0.5, 1.0, 0.5])
     assert all(o.dtype == np.float32 for o in out)
-    assert imgs[0].max() == pytest.approx(0.6)                  # entrada não é alterada
+    assert imgs[0].max() == pytest.approx(0.6)
